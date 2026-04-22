@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>时间褶皱里的回音</title>
+    <style>
+        :root {
+            --bg-color: #1a1c23;
+            --text-color: #e0d8c8;
+            --highlight: #d4a373;
+            --border-color: #3a3d46;
+            --bg-gradient: linear-gradient(135deg, #13151a 0%, #1a1c23 100%);
+        }
+        body {
+            background: var(--bg-gradient);
+            color: var(--text-color);
+            font-family: "Palatino Linotype", "Book Antiqua", Palatino, "Songti SC", "SimSun", serif;
+            margin: 0;
+            padding: 25px;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            box-sizing: border-box;
+            line-height: 1.8;
+            letter-spacing: 1px;
+        }
+        #container {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            max-width: 600px;
+            margin: 0 auto;
+            width: 100%;
+        }
+        .text-block {
+            margin-bottom: 40px;
+            font-size: 1.05rem;
+            opacity: 0;
+            animation: softFadeIn 1.5s ease-in-out forwards;
+            text-align: justify;
+        }
+        .scene-title {
+            font-size: 0.85rem;
+            color: var(--highlight);
+            margin-bottom: 15px;
+            opacity: 0.8;
+            letter-spacing: 2px;
+        }
+        @keyframes softFadeIn {
+            0% { opacity: 0; transform: translateY(10px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        .options {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            margin-top: 30px;
+        }
+        .option-btn {
+            background: rgba(255, 255, 255, 0.02);
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+            padding: 18px;
+            text-align: left;
+            font-family: inherit;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.4s ease;
+            border-radius: 4px;
+            line-height: 1.6;
+        }
+        .option-btn:active, .option-btn:hover {
+            border-color: var(--highlight);
+            background: rgba(212, 163, 115, 0.05);
+            color: var(--highlight);
+        }
+        .report-title {
+            font-size: 1.4rem;
+            color: var(--highlight);
+            margin-bottom: 20px;
+            border-bottom: 1px solid rgba(212, 163, 115, 0.3);
+            padding-bottom: 10px;
+            text-align: center;
+        }
+        .report-desc {
+            font-size: 1rem;
+            color: #c4bdad;
+            white-space: pre-wrap;
+        }
+
+        /* 潜意识的入口幕布 */
+        #intro-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--bg-color);
+            z-index: 999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: opacity 1.5s ease;
+        }
+        .intro-text {
+            opacity: 0.6;
+            letter-spacing: 4px;
+            font-size: 0.9rem;
+            animation: pulse 3s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 0.8; }
+        }
+    </style>
+</head>
+<body>
+
+<audio id="bg-music" loop>
+    <source src="your-music.mp3" type="audio/mpeg">
+</audio>
+
+<div id="intro-screen">
+    <div class="intro-text">[ 触碰屏幕，让时间倒流 ]</div>
+</div>
+
+<div id="container">
+    <div id="content"></div>
+</div>
+
+<script>
+    let scores = { A: 0, B: 0, C: 0, D: 0 };
+    let currentStep = 0;
+    let isTransitioning = false;
+
+    const nodes = [
+        {
+            scene: "【序曲 · 倒流】",
+            text: "知了的嘶鸣切开了冗长的午后，粉笔灰在丁达尔效应的光柱里翻涌。你猛地惊醒，桌面上是泛黄的初三课本，黑板角写着‘距中考100天’。一切尚未脱轨，一切却已是宿命。你抬起头，视线越过重重叠叠的书本，最先捕捉到的是：",
+            options: [
+                { label: "窗边那个被阳光镀上了一层金边的孤傲侧影。", axis: "A" },
+                { label: "前排正低头认真做笔记，偶尔蹙眉的安静背影。", axis: "B" },
+                { label: "走廊外正和旁人说笑，笑容明媚得刺眼的脸庞。", axis: "C" },
+                { label: "一个偶然回眸，目光与你短暂交汇又仓皇移开的眼神。", axis: "D" }
+            ]
+        },
+        {
+            scene: "【相识 · 体育课的微风】",
+            text: "夏日的体育课，热浪蒸腾着塑胶跑道。解散后，人群四散在树荫下。你端着冰镇汽水，看到那个人：",
+            options: [
+                { label: "独自坐在极高的看台上，像一只停泊在孤岛的飞鸟。", axis: "A" },
+                { label: "在水槽边洗脸，透明的水珠顺着发梢滴落，氤氲着青春的潮热。", axis: "B" },
+                { label: "在篮球场/操场中央挥洒汗水，是被所有人目光簇拥的焦点。", axis: "C" },
+                { label: "正坐在树下看书，翻页的声音被风揉碎在沙沙的树叶声中。", axis: "D" }
+            ]
+        },
+        {
+            scene: "【相识 · 越界的橡皮】",
+            text: "因为一次月考的座位轮换，你们偶然成了同桌或前后桌。打破你们之间那种静谧张力的，是：",
+            options: [
+                { label: "你假装不经意地借用一块橡皮，触碰到了对方微凉的指尖。", axis: "B" },
+                { label: "一道双方争执不下的几何辅助线，言辞交锋中暗藏的试探。", axis: "A" },
+                { label: "上课时传来的第一张纸条，上面写着一句无厘头的玩笑。", axis: "C" },
+                { label: "彼此默契地掩护对方在晚自习上的短暂走神或酣睡。", axis: "D" }
+            ]
+        },
+        {
+            scene: "【相知 · 骤雨的黄昏】",
+            text: "放学时猝不及防的暴雨将整座学校困成孤岛。你们被困在教学楼的屋檐下。天色晦暗，雨水淋漓：",
+            options: [
+                { label: "你们并肩沉默着，听着雨声，仿佛世界只剩下这方寸之地。", axis: "D" },
+                { label: "对方突然撑开伞，说了一句‘一起走吧’，伞柄向你倾斜。", axis: "B" },
+                { label: "你们决定冒雨冲向车站，在大雨中奔跑时，听见了彼此无所顾忌的笑声。", axis: "C" },
+                { label: "你看着雨幕，对方看着你，某种隐秘的情愫在潮湿的空气里发酵。", axis: "A" }
+            ]
+        },
+        {
+            scene: "【相知 · 隐秘的波段】",
+            text: "中考的重压下，每个人都在窒息的边缘泅渡。而在某个停电的晚自习，烛光摇曳中，你们：",
+            options: [
+                { label: "分享了同一个耳机，MP3里播放着一首日后让你一听就落泪的歌。", axis: "D" },
+                { label: "聊起了那些不切实际的梦想和对成人世界的恐惧。", axis: "B" },
+                { label: "借着昏暗的光线，你凝视着对方深邃的眼睛，忘却了桌上的试卷。", axis: "A" },
+                { label: "偷偷在草稿纸上画下了对方的轮廓，却在灯亮时慌忙涂抹。", axis: "C" }
+            ]
+        },
+        {
+            scene: "【相知 · 运动会的喧嚣】",
+            text: "秋季校运会，周遭是沸腾的呐喊声。在人群的间隙里，你们的目光越过喧嚣的操场相遇：",
+            options: [
+                { label: "对方递给你一瓶未拧开的水，眼神里有无法掩饰的关切。", axis: "B" },
+                { label: "你在终点线后接住了脱力的对方，那一刻的重量让你心颤。", axis: "C" },
+                { label: "你们只是远远地相视一笑，一切尽在不言中。", axis: "A" },
+                { label: "对方用相机定格了你的侧脸，快门声成了你青春里最响的回音。", axis: "D" }
+            ]
+        },
+        {
+            scene: "【相恋 · 暮色与天台】",
+            text: "某个夕阳如血的傍晚，你们逃避了繁杂的课业，躲在了废弃的旧教学楼天台。风吹动着你们的衣摆：",
+            options: [
+                { label: "对方指着远方的地平线，说以后想去那座有海的城市。", axis: "A" },
+                { label: "你们讨论着某道无解的题，指尖在剥落的墙皮上无意识地划过。", axis: "B" },
+                { label: "在霞光的掩护下，你们的肩膀若有似无地挨靠在一起。", axis: "C" },
+                { label: "空气突然安静，对方问你：‘毕业后，我们会去哪？’", axis: "D" }
+            ]
+        },
+        {
+            scene: "【相恋 · 盛夏的越界】",
+            text: "中考结束后的漫长夏日。你们第一次没有穿校服在校外见面上。在拥挤的夜市，为了不走散：",
+            options: [
+                { label: "对方小心翼翼地拽住了你的衣角。", axis: "B" },
+                { label: "你鼓起勇气，极其自然地握住了对方的手腕。", axis: "C" },
+                { label: "你们虽然并排走着，但始终保持着一拳的安全距离。", axis: "A" },
+                { label: "在人群的推搡中，你们短暂相拥，又立刻触电般分开。", axis: "D" }
+            ]
+        },
+        {
+            scene: "【相恋 · 脆弱的缝隙】",
+            text: "某次争吵或误会后。在冷战的几天里，空气像被抽干。最终打破僵局的是：",
+            options: [
+                { label: "对方眼眶泛红地出现在你面前，所有的骄傲在那一刻瓦解。", axis: "C" },
+                { label: "你桌膛里出现了一瓶你最爱喝的饮料，没有署名。", axis: "B" },
+                { label: "在楼道偶遇时，对方一声极其轻微却带着妥协的叹息。", axis: "A" },
+                { label: "深夜收到的一条编辑了很久、却只有短短几个字的短信。", axis: "D" }
+            ]
+        },
+        {
+            scene: "【相恋 · 烟火与誓约】",
+            text: "暑假最后一天的烟火大会。绚烂的光芒照亮了夜空。在最响的一声烟花绽放时：",
+            options: [
+                { label: "你侧头看向对方，发现对方也正定定地看着你。", axis: "A" },
+                { label: "你们对着夜空许下了一个关于三年后高中的荒唐约定。", axis: "D" },
+                { label: "借着烟火的声响，有人用极低的声音说了一句‘我喜欢你’，却无从辨认。", axis: "B" },
+                { label: "你们终于十指紧扣，掌心的汗水成了那一夜最真实的烙印。", axis: "C" }
+            ]
+        },
+        {
+            scene: "【错过 · 骤变的轨迹】",
+            text: "高中开学。志愿填报的偏差，抑或是家庭的变故，让你们被分配到了不同的学校或毫无交集的班级。最初的落差是：",
+            options: [
+                { label: "每天绕远路，只为了能经过对方的校门口或楼下看一眼。", axis: "A" },
+                { label: "维持着高频的信件或短信，试图拼凑对方不在你身边的生活碎片。", axis: "B" },
+                { label: "试图结交新的圈子，用喧嚣来填补内心那块突然塌陷的空洞。", axis: "C" },
+                { label: "一种隐隐的宿命感降临，你开始察觉到有些东西正在不可逆转地流逝。", axis: "D" }
+            ]
+        },
+        {
+            scene: "【错过 · 缄默的听筒】",
+            text: "高二的某场大雪。你站在电话亭里拨通了那个烂熟于心的号码。电话接通后：",
+            options: [
+                { label: "听着对方描述着那些你完全不认识的名字，你只能附和着苦笑。", axis: "B" },
+                { label: "两端是长久的沉默，只有彼此微弱的呼吸声在证明曾经的存在。", axis: "D" },
+                { label: "匆匆交代了几句寒暄，因为对方说‘等下还要去自习’而挂断。", axis: "A" },
+                { label: "你借着雪意说出了一直想说的话，但信号不佳，对方只回了一句‘什么？’", axis: "C" }
+            ]
+        },
+        {
+            scene: "【错过 · 毕业的定格】",
+            text: "高三毕业典礼。人群汹涌，漫天的试卷像一场葬礼的飞雪。你在茫茫人海中找到了对方。你们的最后一张合影是：",
+            options: [
+                { label: "隔着人群，遥遥地举起相机，甚至没有一张同框的照片。", axis: "A" },
+                { label: "拘谨地站在一起，笑容勉强，中间隔着仿佛能穿过风的距离。", axis: "B" },
+                { label: "最后一次用力的拥抱，试图把所有的不甘都揉碎在骨血里。", axis: "C" },
+                { label: "把校服的第二颗纽扣或某件信物递给对方，然后转身淹没在人群。", axis: "D" }
+            ]
+        },
+        {
+            scene: "【错过 · 抹除与风化】",
+            text: "大学，时间和距离如钝刀割肉般剔除了你们的联系。对方的动态在你的世界里：",
+            options: [
+                { label: "变成了一个不再闪烁的头像，被永远置顶在列表的深处。", axis: "B" },
+                { label: "只存在于偶然从老同学那里听到的只言片语中。", axis: "A" },
+                { label: "你主动删除了所有的联系方式，试图用决绝来掩盖溃败。", axis: "C" },
+                { label: "像一颗被封存在琥珀里的泪滴，完美无瑕，却再无声息。", axis: "D" }
+            ]
+        },
+        {
+            scene: "【终曲 · 梦醒的余烬】",
+            text: "十五岁那年的午觉终于醒了。其实你没有重生，你只是在下班后的地铁上打了个盹。车厢的玻璃倒映着你疲惫的脸。回首那段名为‘白月光’的幻梦，你觉得最残忍的是：",
+            options: [
+                { label: "那个人从未真正属于过我，却永远剥夺了我爱得毫无保留的能力。", axis: "C" },
+                { label: "当年那些自以为能跨越山海的誓言，在平庸的岁月面前溃不成军。", axis: "A" },
+                { label: "我们明明都没有做错任何事，却还是像两条相交线般渐行渐远。", axis: "B" },
+                { label: "我连对方现在的样子都无从勾勒，我爱的，或许仅仅是那个十五岁的夏天。", axis: "D" }
+            ]
+        }
+    ];
+
+    const results = {
+        A: {
+            title: "【孤星与长夜：仰望的残影】",
+            desc: "在你的潜意识中，白月光是高悬于九天之上的星辰。\n\n你用极具距离感的视角完成了这尊雕像的塑造。你们的交集或许并不惨烈，但那份仰望的姿态却被时间定格成了永恒。你最遗憾的并非‘失去’，而是那种永远无法触及核心的无力感。\n\n在漫长的岁月里，这颗孤星成为了你衡量世间一切的标准，以至于后来遇见的所有人，都在这清冷的光辉下显得黯淡无光。你被囚禁在了自己的仰望里。\n\n人生不相见，动如参与商。你们没有轰轰烈烈的青春恋爱，可有时候，正是你们的这一段距离，让月光倾泻出了最完美的样子。"
+        },
+        B: {
+            title: "【微澜与回声：陪伴的幽灵】",
+            desc: "你的白月光，是一场春雨过后的潮湿。\n\n你们的羁绊并非轰轰烈烈，而是渗入肌理的陪伴。从一块橡皮到共伞的屋檐，那些琐碎的细枝末节，构成了最难以割舍的藤蔓。你的遗憾在于‘未完待续’——那些没有说出口的告白，那些在沉默中错失的坦诚。\n\n后来的日子里，你会在每一个微小的生活缝隙里看到对方的影子，这种温吞的钝痛，不致命，却如影随形，成为了你生命里最温柔也最残忍的回声。\n\n“如果当时勇敢一些，结局会不会不一样呢？”你喃喃低语着。也许吧，也许这样的话，此时此刻你已经拉着ta的手坐在新开湖畔，而不是一边想着ta的样子，一边被做完这个测试后的孤独感萦绕。"
+        },
+        C: {
+            title: "【荆棘与烈火：灼烧的烙印】",
+            desc: "你拥抱过的白月光，是一丛盛怒绽放的玫瑰。\n\n你们的相遇伴随着试探、碰撞与炽热的火花。在那个本该隐忍的年纪，你们却近乎挥霍地燃烧了彼此的交集。你的遗憾带着强烈的撕裂感——你们曾经那么近，近到可以分享心跳，却最终因为青春的莽撞与骄傲，落得满盘皆输。\n\n那道疤痕至今仍在隐隐作痛。你怀念的不仅是那个人，更是那个敢于为了一腔孤勇而对抗全世界的、遍体鳞伤的自己。 \n\n你们曾坐在一起，肩靠着肩，天真地以为对方会陪伴自己一辈子。然而，然而。"
+        },
+        D: {
+            title: "【琥珀与幻梦：失真的剪影】",
+            desc: "你的白月光，是一场由遗憾本身编织的幻景。\n\n在这段记忆里，那个具体的‘人’已经逐渐风化，留下的只有一个完美的空壳。你不断地在脑海中重写那段岁月，为每一次擦肩而过配上悲伤的底色。你的遗憾，具有强烈的宿命色彩。\n\n你其实深知，就算重来一次，你们依然会错过。你小心翼翼地将这段记忆封存在琥珀里，不让现实的庸常去侵蚀它。你迷恋的，是那段如水晶般易碎、却再也不会回来的青春本身。 \n\n“就算真的让我再来一次也没必要的。” 你喃喃低语着，至于是真的这样想，还是只想说服自己远离那个永远也填补不上的缺口，其实你自己也分不清了。"
+        }
+    };
+
+    const contentDiv = document.getElementById('content');
+
+    function renderNode(index) {
+        isTransitioning = true;
+        contentDiv.innerHTML = '';
+        const node = nodes[index];
+
+        const sceneDiv = document.createElement('div');
+        sceneDiv.className = 'scene-title';
+        sceneDiv.innerText = node.scene;
+        
+        const textDiv = document.createElement('div');
+        textDiv.className = 'text-block';
+        textDiv.innerText = node.text;
+
+        const optionsDiv = document.createElement('div');
+        optionsDiv.className = 'options text-block';
+        optionsDiv.style.animationDelay = '0.5s';
+        
+        node.options.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerText = opt.label;
+            btn.onclick = () => handleChoice(opt.axis);
+            optionsDiv.appendChild(btn);
+        });
+
+        contentDiv.appendChild(sceneDiv);
+        contentDiv.appendChild(textDiv);
+        contentDiv.appendChild(optionsDiv);
+        
+        setTimeout(() => isTransitioning = false, 1500);
+    }
+
+    function handleChoice(axis) {
+        if (isTransitioning) return;
+        scores[axis]++;
+        currentStep++;
+
+        if (currentStep < nodes.length) {
+            renderNode(currentStep);
+        } else {
+            showResult();
+        }
+    }
+
+    function showResult() {
+        contentDiv.innerHTML = '';
+        
+        let maxAxis = 'A';
+        let maxScore = -1;
+        for (const [axis, score] of Object.entries(scores)) {
+            if (score > maxScore) {
+                maxScore = score;
+                maxAxis = axis;
+            }
+        }
+        
+        const finalResult = results[maxAxis];
+
+        contentDiv.innerHTML = `
+            <div class="text-block" style="animation-duration: 2s;">
+                <div class="report-title">${finalResult.title}</div>
+                <div class="report-desc">${finalResult.desc}</div>
+            </div>
+            <div class="options text-block" style="animation-delay: 1s;">
+                <button class="option-btn" style="text-align: center; color: var(--highlight); border-color: var(--highlight);" onclick="location.reload()">从十五岁的课堂再次醒来</button>
+            </div>
+        `;
+    }
+
+    // 交互幕布与听觉引擎的唤醒逻辑
+    const introScreen = document.getElementById('intro-screen');
+    const bgMusic = document.getElementById('bg-music');
+
+    introScreen.addEventListener('click', () => {
+        bgMusic.play().catch(error => {
+            console.warn("听觉维度的唤醒受到浏览器规则的钳制", error);
+        });
+        
+        introScreen.style.opacity = '0';
+        setTimeout(() => {
+            introScreen.style.display = 'none';
+            renderNode(0);
+        }, 1500);
+    });
+
+</script>
+</body>
+</html>
