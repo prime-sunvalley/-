@@ -103,13 +103,15 @@ automatically after the project is pushed to the claimant's repository.
 
 ## Submission status
 
-The formalization is **technically complete locally**, but not yet
-independently reviewed, publicly committed under the claimant's own GitHub
-account, registered in an official Pull Request, or confirmed as first in
-priority. The catalog presently lists JSP-000845 as `Solved`, `Lean proof: No`,
-`Eligible to claim: No`; this does **not** prohibit submission of a complete
-formalization. See `SUBMISSION.md` for the precise remaining public steps,
-including the original paper, authorship evidence and a 40-character commit SHA.
+The formalization is technically complete and publicly committed under the
+submitting account `prime-sunvalley` on the branch
+`jsp-000845-lean-formalization`. Its publicly available Lean files are not yet
+independently reviewed or accepted by the prize organizers, and no priority or
+award entitlement is claimed. An earlier complete formalization is recorded in
+[issue #24](https://github.com/TheJustinSunPrize/awards/issues/24), and a
+separate submission is pending in [PR #1115](https://github.com/TheJustinSunPrize/awards/pull/1115).
+See `ATTRIBUTION.md` for the authorship and AI-assistance disclosure and
+`SUBMISSION.md` for the official review procedure.
 
 ## Sources
 
