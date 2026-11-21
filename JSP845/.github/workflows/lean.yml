@@ -1,0 +1,33 @@
+name: Lean 4 theorem verification
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Build pinned Lean and Mathlib project
+        uses: leanprover/lean-action@v1
+      - name: Audit axioms of complete theorem
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env lean Verification.lean | tee Verification.log
+          grep -F "'JSP845.JSP_000845' depends on axioms: [propext, Classical.choice, Quot.sound]" Verification.log
+          grep -F "'JSP845.JSP_000845_eventually' depends on axioms: [propext, Classical.choice, Quot.sound]" Verification.log
+          if grep -E 'sorryAx|\bunsafeAx\b' Verification.log; then
+            echo 'An unapproved axiom was detected.'
+            exit 1
+          fi
+      - name: Recheck compiled module with leanchecker
+        run: |
+          lake env leanchecker JSP845.FinalTheorem
+          lake env leanchecker-paranoid JSP845.FinalTheorem
